@@ -521,8 +521,8 @@ static const QString surfaceIntervalTemplate =
 	"{% endfor %}\n"
 	"</body>\n</html>\n";
 
-// Extract the text rendered for {{ dive.surfaceInterval }} of the given dive
-static QString renderedSurfaceInterval(const QString &html, int diveId)
+// Extract the text rendered between the brackets in the div of the given dive
+static QString renderedDiveText(const QString &html, int diveId)
 {
 	const QRegularExpression re(QString("<div id=\"dive_%1\">\\[([^\\]]*)\\]</div>").arg(diveId));
 	const QRegularExpressionMatch match = re.match(html);
@@ -542,17 +542,17 @@ void TestPrinting::testSurfaceIntervalProperty()
 	QVERIFY(!html.isEmpty());
 	QVERIFY(!html.contains("{{ dive.surfaceInterval }}"));
 	// No previous dive in the log: empty
-	QCOMPARE(renderedSurfaceInterval(html, divelog.dives[0]->id), QString());
+	QCOMPARE(renderedDiveText(html, divelog.dives[0]->id), QString());
 	// Second dive starts 1 h 30 min after the end of the first
-	QCOMPARE(renderedSurfaceInterval(html, divelog.dives[1]->id), QString("1h 30min"));
+	QCOMPARE(renderedDiveText(html, divelog.dives[1]->id), QString("1h 30min"));
 	// Third dive starts 2 days after the end of the second
-	QCOMPARE(renderedSurfaceInterval(html, divelog.dives[2]->id), QString("2d 0h 0min"));
+	QCOMPARE(renderedDiveText(html, divelog.dives[2]->id), QString("2d 0h 0min"));
 	// Fourth dive starts 10 days after the end of the third: not capped to "more than 4 days"
-	QCOMPARE(renderedSurfaceInterval(html, divelog.dives[3]->id), QString("10d 0h 0min"));
+	QCOMPARE(renderedDiveText(html, divelog.dives[3]->id), QString("10d 0h 0min"));
 	// Fifth dive starts 59 min 40 s after the end of the fourth: rounds up to 1h 0min, not "0h 60min"
-	QCOMPARE(renderedSurfaceInterval(html, divelog.dives[4]->id), QString("1h 0min"));
+	QCOMPARE(renderedDiveText(html, divelog.dives[4]->id), QString("1h 0min"));
 	// Sixth dive starts 15 min into the fifth dive: 0h 0min, not empty
-	QCOMPARE(renderedSurfaceInterval(html, divelog.dives[5]->id), QString("0h 0min"));
+	QCOMPARE(renderedDiveText(html, divelog.dives[5]->id), QString("0h 0min"));
 }
 
 void TestPrinting::testSurfaceIntervalPropertyPartialSelection()
@@ -570,11 +570,62 @@ void TestPrinting::testSurfaceIntervalPropertyPartialSelection()
 	QVERIFY(!html.isEmpty());
 	QVERIFY(!html.contains(QString("dive_%1\"").arg(divelog.dives[0]->id)));
 	QVERIFY(!html.contains(QString("dive_%1\"").arg(divelog.dives[2]->id)));
-	QCOMPARE(renderedSurfaceInterval(html, secondId), QString("1h 30min"));
+	QCOMPARE(renderedDiveText(html, secondId), QString("1h 30min"));
 
 	// Printing only the first dive still renders empty
 	const QString firstHtml = exportHtmlWithTemplate(templateName, divelog.dives[0].get());
-	QCOMPARE(renderedSurfaceInterval(firstHtml, divelog.dives[0]->id), QString());
+	QCOMPARE(renderedDiveText(firstHtml, divelog.dives[0]->id), QString());
+}
+
+// AI-generated (Claude)
+static const QString cylinderPressureTemplate =
+	"<html>\n<body data-numberofdives=\"1\">\n"
+	"{% for dive in dives %}\n"
+	"<div id=\"dive_{{ dive.id }}\">[{% for cylinder in cylinderObjects %}({{ cylinder.startPressure }}|{{ cylinder.endPressure }}){% endfor %}]</div>\n"
+	"<p>{% for cylinder in cylinders %}({{ cylinder.description }}){% endfor %}</p>\n"
+	"{% endfor %}\n"
+	"</body>\n</html>\n";
+
+// AI-generated (Claude)
+void TestPrinting::testCylinderPressureFromSamples()
+{
+	// The cylinders in vyper.xml have no start or end pressure of their own,
+	// only the pressures recorded in the samples
+	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/vyper.xml", &divelog), 0);
+	QCOMPARE(divelog.dives.size(), 2u);
+
+	const QString templateName = createTemplateFromString("test_print_cylpressure", cylinderPressureTemplate);
+	QVERIFY(!templateName.isEmpty());
+	temporaryTemplates << templateName;
+
+	const QString html = exportHtmlWithTemplate(templateName, nullptr, true);
+	QVERIFY(!html.isEmpty());
+	// The pressures shown in the equipment tab and by {{ dive.startPressure }} / {{ dive.endPressure }}
+	QCOMPARE(renderedDiveText(html, divelog.dives[0]->id), QString("(220bar|53bar)"));
+	QCOMPARE(renderedDiveText(html, divelog.dives[1]->id), QString("(222bar|78bar)"));
+	// {% for cylinder in cylinders %}: "description, size, working pressure, start - end pressure, gas"
+	QVERIFY(html.contains(", 220 - 53bar, "));
+	QVERIFY(html.contains(", 222 - 78bar, "));
+}
+
+// AI-generated (Claude)
+void TestPrinting::testCylinderPressureOwnBeforeSamples()
+{
+	// First cylinder: start and end pressure of its own, and different sample pressures.
+	// Second cylinder: no pressures at all. Third cylinder: an end pressure of its own,
+	// the start pressure only from the samples.
+	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/suunto_nautic_multigas.xml", &divelog), 0);
+	QCOMPARE(divelog.dives.size(), 1u);
+
+	const QString templateName = createTemplateFromString("test_print_cylpressure_own", cylinderPressureTemplate);
+	QVERIFY(!templateName.isEmpty());
+	temporaryTemplates << templateName;
+
+	const QString html = exportHtmlWithTemplate(templateName, nullptr, true);
+	QVERIFY(!html.isEmpty());
+	QCOMPARE(renderedDiveText(html, divelog.dives[0]->id), QString("(200bar|60bar)(0bar|0bar)(232bar|220bar)"));
+	QVERIFY(html.contains(", 200 - 60bar, "));
+	QVERIFY(html.contains(", 232 - 220bar, "));
 }
 
 int main(int argc, char **argv)

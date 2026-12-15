@@ -167,7 +167,10 @@ static QString formattedCylinder(const cylinder_t &cyl)
 	QString fmt = !desc.empty() ? QString::fromStdString(desc) : gettextFromC::tr("unknown");
 	fmt += ", " + get_volume_string(cyl.type.size, true);
 	fmt += ", " + get_pressure_string(cyl.type.workingpressure, true);
-	fmt += ", " + get_pressure_string(cyl.start, false) + " - " + get_pressure_string(cyl.end, true);
+	// AI-generated (Claude): fall back to the sample pressures, as in the equipment tab
+	pressure_t startp = cyl.start.mbar ? cyl.start : cyl.sample_start;
+	pressure_t endp = cyl.end.mbar ? cyl.end : cyl.sample_end;
+	fmt += ", " + get_pressure_string(startp, false) + " - " + get_pressure_string(endp, true);
 	fmt += ", " + get_gas_string(cyl.gasmix);
 	return fmt;
 }
