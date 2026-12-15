@@ -26,6 +26,8 @@ private slots:
 	void testPreviewDialog();
 	void testSurfaceIntervalProperty();
 	void testSurfaceIntervalPropertyPartialSelection();
+	void testCylinderPressureFromSamples();
+	void testCylinderPressureOwnBeforeSamples();
 
 private:
 	QString createTemplateFromFile(const QString &prefix, const QString &sourcePath) const;

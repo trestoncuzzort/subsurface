@@ -489,9 +489,10 @@ QVariant TemplateLayout::getValue(QString list, QString property, const State &s
 		} else if (property == "workingPressure") {
 			return get_pressure_string(cylinder->type.workingpressure, true);
 		} else if (property == "startPressure") {
-			return get_pressure_string(cylinder->start, true);
+			// AI-generated (Claude): start and end pressure fall back to the sample pressures, as in the equipment tab
+			return get_pressure_string(cylinder->start.mbar ? cylinder->start : cylinder->sample_start, true);
 		} else if (property == "endPressure") {
-			return get_pressure_string(cylinder->end, true);
+			return get_pressure_string(cylinder->end.mbar ? cylinder->end : cylinder->sample_end, true);
 		} else if (property == "gasMix") {
 			return get_gas_string(cylinder->gasmix);
                 } else if (property == "gasO2") {
